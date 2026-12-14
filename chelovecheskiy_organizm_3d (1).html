@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Человеческий организм — 3D атлас</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap');
+:root{--bg:#090d1d;--panel:rgba(20,27,52,.78);--line:rgba(177,195,255,.16);--text:#eef2ff;--muted:#aab5d3;--accent:#9aafff;--pink:#f3a7ce}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#20264c 0,#10162e 38%,#080c1a 100%);color:var(--text);font-family:Manrope,system-ui,sans-serif;min-height:100vh}
+header{padding:26px 5vw 12px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#b9c5ff}.sound{border:1px solid var(--line);background:#ffffff0b;color:var(--text);border-radius:999px;padding:10px 15px;font:600 12px Manrope;cursor:pointer}
+h1{font:700 clamp(30px,5vw,54px) 'Playfair Display',serif;margin:10px 0 8px;letter-spacing:-.03em}.intro{color:var(--muted);font-size:14px;max-width:650px;line-height:1.65;margin:0}
+main{width:min(1240px,94vw);margin:20px auto 36px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr);gap:18px}
+.stage,.info{border:1px solid var(--line);background:linear-gradient(145deg,#ffffff0d,#ffffff04);backdrop-filter:blur(16px);border-radius:24px;overflow:hidden;box-shadow:0 22px 70px #0005}
+.stage{position:relative;min-height:620px}#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hint{position:absolute;left:20px;top:18px;color:#c2cbed;font-size:11px;letter-spacing:.08em;text-transform:uppercase;background:#10172dbb;border:1px solid var(--line);padding:9px 12px;border-radius:99px;pointer-events:none}
+.controls{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:90%}
+.controls button,.organ-list button{border:1px solid var(--line);background:#151d3bd9;color:#e8edff;border-radius:99px;padding:9px 13px;font:600 11px Manrope;cursor:pointer;transition:.2s}
+.controls button:hover,.organ-list button:hover,.organ-list button.active{background:#8399f0;color:#0d1430;border-color:#aebcff}
+.info{padding:25px;display:flex;flex-direction:column;min-height:620px}
+.kicker{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#aabaff}
+.info h2{font:700 30px 'Playfair Display',serif;margin:10px 0 10px}.info p{color:#c0c9e1;font-size:13px;line-height:1.75;margin:0 0 16px}
+.fact{background:#ffffff09;border:1px solid var(--line);border-radius:16px;padding:14px;margin:4px 0 18px}.fact b{display:block;font-size:10px;color:#b9c5ff;letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}.fact span{font-size:12px;color:#e3e9ff;line-height:1.6}
+.organ-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:auto;padding-top:18px;border-top:1px solid var(--line)}
+.organ-list button{padding:8px 11px}
+footer{text-align:center;color:#7f8aaa;font-size:10px;padding:0 20px 24px;letter-spacing:.04em}
+@media(max-width:800px){main{grid-template-columns:1fr}.stage{min-height:540px}.info{min-height:450px}header{padding-top:18px}}
+@media(max-width:420px){.stage{min-height:480px}.info{padding:20px}.hint{font-size:9px}}
+</style>
+</head>
+<body>
+<header><div class="brand">✦ интерактивный 3D атлас</div><button class="sound" id="soundBtn">♫ Включить звук</button></header>
+<div style="padding:0 5vw"><h1>Человеческий организм</h1><p class="intro">Загляни внутрь человеческого тела. Вращай 3D-модель, выбирай органы и узнавай, как устроена удивительная система, которая работает каждую секунду.</p></div>
+<main>
+<section class="stage"><canvas id="scene"></canvas><div class="hint">Поверни модель · нажми на орган</div><div class="controls"><button id="front">Спереди</button><button id="back">Сзади</button><button id="reset">Сбросить вид</button></div></section>
+<aside class="info"><div class="kicker" id="category">исследуй организм</div><h2 id="organTitle">Выбери орган</h2><p id="description">Нажми на любой подсвеченный орган на 3D-модели или выбери его в списке ниже. Здесь появится понятное объяснение его расположения и работы.</p><div class="fact"><b>Где находится</b><span id="location">На модели можно выбрать орган, чтобы увидеть его расположение.</span></div><div class="fact"><b>Интересный факт</b><span id="fact">Внутри тела органы работают вместе, как одна большая команда.</span></div><div class="organ-list" id="organList"></div></aside>
+</main>
+<footer>Учебная 3D-модель схематичная и не предназначена для медицинской диагностики.</footer>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#scene'),scene=new THREE.Scene();scene.fog=new THREE.Fog(0x10162e,9,18);
+const camera=new THREE.PerspectiveCamera(35,1,.1,100);camera.position.set(0,1.15,9.5);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;
+scene.add(new THREE.HemisphereLight(0xbccaff,0x15152b,2.0));const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(4,6,7);scene.add(key);
+const rim=new THREE.PointLight(0x8b9fff,16,12);rim.position.set(-4,2,-3);scene.add(rim);
+const root=new THREE.Group();scene.add(root);
+const mat=(color,rough=.55,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const skin=mat(0x9caed0,.48,.08),skin2=mat(0x778bb7,.5,.08),bone=mat(0xc9d3e9),heartMat=mat(0xd95779,.35),lungMat=mat(0x8c9fe0,.42),liverMat=mat(0xb66b70),stomachMat=mat(0xe3a36d),kidneyMat=mat(0x9a668f),brainMat=mat(0xd5a6d1),intestineMat=mat(0xe9b5a0),blue=mat(0x71c8e9);
+function ell(parent,name,pos,scale,material,detail={}){const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),material);m.name=name;m.position.set(...pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function tube(parent,name,pts,r,material){const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,40,r,10,false),material);mesh.name=name;parent.add(mesh);return mesh}
+// stylized semi-transparent body shell
+ell(root,'body',[0,0,0],[1.05,2.45,.58],new THREE.MeshPhysicalMaterial({color:0x9bb0df,roughness:.45,metalness:.08,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}));
+ell(root,'head',[0,2.95,0],[.58,.72,.52],skin);
+ell(root,'neck',[0,2.15,0],[.28,.48,.3],skin2);
+ell(root,'pelvis',[0,-1.65,0],[.9,.58,.5],skin2);
+for(const s of [-1,1]){
+ ell(root,'shoulder',[s*1.05,1.45,0],[.36,.4,.36],skin2);
+ ell(root,'arm',[s*1.28,.55,0],[.25,.95,.25],skin);
+ ell(root,'hand',[s*1.3,-.42,0],[.22,.28,.2],skin2);
+ ell(root,'leg',[s*.48,-2.55,0],[.31,1.05,.32],skin);
+ ell(root,'foot',[s*.48,-3.55,.12],[.28,.2,.48],skin2);
+}
+// brain, lungs, heart, liver, stomach, kidneys, intestines
+const organs={};
+organs.brain=ell(root,'brain',[0,3.02,.16],[.42,.43,.38],brainMat);
+organs.lungsL=ell(root,'lungs',[ -.43,.95,.22],[.42,.78,.3],lungMat);
+organs.lungsR=ell(root,'lungs',[ .43,.95,.22],[.42,.78,.3],lungMat);
+organs.heart=ell(root,'heart',[.04,.52,.42],[.25,.38,.22],heartMat);
+organs.liver=ell(root,'liver',[.42,-.12,.2],[.56,.32,.28],liverMat);
+organs.stomach=ell(root,'stomach',[-.38,-.35,.23],[.32,.48,.25],stomachMat);
+organs.kidneyL=ell(root,'kidney',[-.57,-.78,.02],[.19,.34,.2],kidneyMat);
+organs.kidneyR=ell(root,'kidney',[.57,-.78,.02],[.19,.34,.2],kidneyMat);
+organs.intestines=ell(root,'intestines',[0,-1.12,.28],[.55,.43,.22],intestineMat);
+const intestineLine=new THREE.Mesh(new THREE.TorusGeometry(.36,.07,10,48),intestineMat);intestineLine.position.set(0,-1.12,.43);intestineLine.scale.set(1.2,.8,.55);root.add(intestineLine);intestineLine.name='intestines';
+tube(root,'trachea',[[0,1.65,.28],[0,1.35,.3],[0,1.1,.3]],.065,blue);
+tube(root,'spine',[[0,1.8,-.3],[0,.5,-.38],[0,-.9,-.3],[0,-1.7,-.2]],.055,bone);
+const defs={
+brain:{title:'Головной мозг',cat:'Нервная система',loc:'Внутри черепа, в голове.',desc:'Головной мозг — главный центр управления организмом. Он обрабатывает информацию от органов чувств, помогает думать, запоминать, двигаться и управляет многими автоматическими процессами.',fact:'Мозг состоит из миллиардов нервных клеток, которые обмениваются сигналами.'},
+lungs:{title:'Лёгкие',cat:'Дыхательная система',loc:'В грудной клетке, справа и слева от сердца.',desc:'Лёгкие помогают получать кислород из воздуха и выводить углекислый газ. Внутри находятся крошечные воздушные мешочки — альвеолы, где происходит газообмен.',fact:'У человека два лёгких, но правое обычно немного больше левого.'},
+heart:{title:'Сердце',cat:'Кровеносная система',loc:'В грудной клетке, между лёгкими, немного левее центра.',desc:'Сердце — мышечный насос. Оно сокращается и проталкивает кровь по сосудам, благодаря чему кислород и питательные вещества попадают к клеткам.',fact:'Сердце работает непрерывно и имеет четыре камеры.'},
+liver:{title:'Печень',cat:'Пищеварительная система',loc:'В верхней правой части живота, под диафрагмой.',desc:'Печень участвует в обмене веществ, помогает перерабатывать питательные вещества, запасает некоторые из них и вырабатывает желчь, нужную для переваривания жиров.',fact:'Печень обладает удивительной способностью восстанавливать часть своей ткани.'},
+stomach:{title:'Желудок',cat:'Пищеварительная система',loc:'В верхней части живота, преимущественно слева.',desc:'Желудок временно накапливает пищу, перемешивает её и смешивает с желудочным соком. Так пища подготавливается к дальнейшему перевариванию.',fact:'Стенки желудка имеют мощные мышцы, которые помогают перемешивать пищу.'},
+kidneys:{title:'Почки',cat:'Мочевыделительная система',loc:'В задней части живота, по обе стороны от позвоночника.',desc:'Почки фильтруют кровь, удаляют лишнюю воду и некоторые продукты обмена. Из этого образуется моча. Также почки помогают поддерживать баланс солей и жидкости.',fact:'Каждая почка содержит около миллиона крошечных фильтрующих единиц — нефронов.'},
+intestines:{title:'Кишечник',cat:'Пищеварительная система',loc:'В брюшной полости, ниже желудка.',desc:'Тонкий кишечник продолжает переваривание и всасывает большую часть питательных веществ. Толстый кишечник всасывает воду и помогает формировать стул.',fact:'Если расправить складки и ворсинки тонкого кишечника, его поверхность будет очень большой.'}
+};
+const list=document.querySelector('#organList');const buttons={};
+for(const [id,d] of Object.entries(defs)){const b=document.createElement('button');b.textContent=d.title;b.onclick=()=>select(id);list.append(b);buttons[id]=b}
+let selected=null;
+function select(id){selected=id;const d=defs[id];document.querySelector('#category').textContent=d.cat;document.querySelector('#organTitle').textContent=d.title;document.querySelector('#description').textContent=d.desc;document.querySelector('#location').textContent=d.loc;document.querySelector('#fact').textContent=d.fact;Object.values(buttons).forEach(b=>b.classList.remove('active'));buttons[id].classList.add('active');pulseSound()}
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect();mouse.x=((e.clientX-r.left)/r.width)*2-1;mouse.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(root.children,true);if(hits.length){let n=hits[0].object.name;let id=n==='brain'?'brain':n==='heart'?'heart':n==='liver'?'liver':n==='stomach'?'stomach':n==='kidney'?'kidneys':n==='intestines'?'intestines':n==='lungs'?'lungs':null;if(id)select(id)}});
+let dragging=false,px=0,py=0,rotY=0,rotX=0;canvas.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!dragging)return;rotY+=(e.clientX-px)*.008;rotX+=(e.clientY-py)*.005;rotX=Math.max(-.45,Math.min(.45,rotX));px=e.clientX;py=e.clientY});canvas.addEventListener('pointerup',()=>dragging=false);
+document.querySelector('#front').onclick=()=>{rotY=0;rotX=0};document.querySelector('#back').onclick=()=>{rotY=Math.PI;rotX=0};document.querySelector('#reset').onclick=()=>{rotY=0;rotX=0;camera.position.set(0,1.15,9.5)};
+let audio=null,playing=false,osc=[];
+function startAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audio=new AC();const master=audio.createGain();master.gain.value=.035;master.connect(audio.destination);[130.81,164.81,196,261.63].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=f;g.gain.value=[.22,.13,.1,.07][i];o.connect(g);g.connect(master);o.start();osc.push(o)});playing=true;document.querySelector('#soundBtn').textContent='♫ Выключить звук'}
+function stopAudio(){osc.forEach(o=>o.stop());osc=[];if(audio)audio.close();audio=null;playing=false;document.querySelector('#soundBtn').textContent='♫ Включить звук'}
+function pulseSound(){if(!audio||!playing)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=520;o.type='sine';g.gain.setValueAtTime(.05,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.2)}
+document.querySelector('#soundBtn').onclick=()=>playing?stopAudio():startAudio();
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);resize();
+function animate(){requestAnimationFrame(animate);if(!dragging)root.rotation.y+=(rotY-root.rotation.y)*.06;else root.rotation.y=rotY;root.rotation.x+=(rotX-root.rotation.x)*.06;root.children.forEach(o=>{if(o.name==='heart')o.scale.y=.38+Math.sin(performance.now()*.004)*.018});renderer.render(scene,camera)}animate();
+select('heart');
+</script>
+</body></html>
